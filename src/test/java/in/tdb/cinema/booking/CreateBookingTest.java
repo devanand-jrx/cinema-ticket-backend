@@ -23,6 +23,7 @@ class CreateBookingTest extends IntegrationTest {
 
         JsonNode fetched = get("/api/bookings/" + created.getBody().get("id").asLong()).getBody();
         assertThat(fetched.get("status").asText()).isEqualTo("ACTIVE");
+        assertThat(fetched.get("startsAt").asText()).isEqualTo("2026-12-20T18:30:00+05:30");
         assertThat(money(fetched.get("totalAmount"))).isEqualByComparingTo("540.00");
         assertThat(fetched.get("seats")).hasSize(3);
         assertThat(fetched.get("seats").findValuesAsText("seat")).containsExactly("A1", "A2", "A3");

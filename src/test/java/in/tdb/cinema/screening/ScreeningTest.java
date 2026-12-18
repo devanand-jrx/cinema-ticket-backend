@@ -23,7 +23,7 @@ class ScreeningTest extends IntegrationTest {
         assertThat(fetched.get("rows").asInt()).isEqualTo(5);
         assertThat(fetched.get("seatsPerRow").asInt()).isEqualTo(10);
         assertThat(money(fetched.get("ticketPrice"))).isEqualByComparingTo("180.50");
-        assertThat(fetched.get("startsAt").asText()).isEqualTo("2026-12-20T13:00:00Z");
+        assertThat(fetched.get("startsAt").asText()).isEqualTo("2026-12-20T18:30:00+05:30");
     }
 
     @Test

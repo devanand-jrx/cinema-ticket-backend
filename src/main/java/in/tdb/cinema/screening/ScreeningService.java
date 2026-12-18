@@ -3,6 +3,7 @@ package in.tdb.cinema.screening;
 import in.tdb.cinema.common.ApiException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,10 +12,12 @@ public class ScreeningService {
 
     private final ScreeningRepository screenings;
     private final Clock clock;
+    private final ZoneId zone;
 
-    public ScreeningService(ScreeningRepository screenings, Clock clock) {
+    public ScreeningService(ScreeningRepository screenings, Clock clock, ZoneId businessZone) {
         this.screenings = screenings;
         this.clock = clock;
+        this.zone = businessZone;
     }
 
     @Transactional
@@ -24,7 +27,7 @@ public class ScreeningService {
         requireFuture(startsAt, now);
         Screening screening = new Screening(now);
         apply(screening, request, startsAt);
-        return ScreeningResponse.from(screenings.save(screening));
+        return ScreeningResponse.from(screenings.save(screening), zone);
     }
 
     @Transactional
@@ -39,12 +42,12 @@ public class ScreeningService {
                     "Screening " + id + " already has bookings; its seat layout can't change");
         }
         apply(screening, request, startsAt);
-        return ScreeningResponse.from(screening);
+        return ScreeningResponse.from(screening, zone);
     }
 
     @Transactional(readOnly = true)
     public ScreeningResponse find(Long id) {
-        return ScreeningResponse.from(get(id));
+        return ScreeningResponse.from(get(id), zone);
     }
 
     public Screening get(Long id) {

@@ -6,6 +6,7 @@ import in.tdb.cinema.screening.ScreeningService;
 import in.tdb.cinema.screening.SeatCode;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -20,11 +21,14 @@ public class BookingService {
     private final BookingRepository bookings;
     private final ScreeningService screenings;
     private final Clock clock;
+    private final ZoneId zone;
 
-    public BookingService(BookingRepository bookings, ScreeningService screenings, Clock clock) {
+    public BookingService(BookingRepository bookings, ScreeningService screenings, Clock clock,
+                          ZoneId businessZone) {
         this.bookings = bookings;
         this.screenings = screenings;
         this.clock = clock;
+        this.zone = businessZone;
     }
 
     @Transactional
@@ -45,12 +49,12 @@ public class BookingService {
         }
         Booking booking = new Booking(screening, request.customerName().trim(), request.phone(), now);
         seats.forEach(seat -> booking.addSeat(seat.toString(), screening.getTicketPrice()));
-        return BookingResponse.from(bookings.save(booking));
+        return BookingResponse.from(bookings.save(booking), zone);
     }
 
     @Transactional(readOnly = true)
     public BookingResponse get(Long id) {
-        return bookings.findDetailedById(id).map(BookingResponse::from)
+        return bookings.findDetailedById(id).map(b -> BookingResponse.from(b, zone))
                 .orElseThrow(() -> ApiException.notFound("Booking", id));
     }
 
