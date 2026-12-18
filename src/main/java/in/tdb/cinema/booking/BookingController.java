@@ -52,6 +52,11 @@ public class BookingController {
         return service.search(new BookingSearch(hall, date, status, phone, after, size));
     }
 
+    @PostMapping("/api/bookings/{id}/cancel")
+    public BookingResponse cancel(@PathVariable Long id) {
+        return service.cancel(id);
+    }
+
     @GetMapping("/api/bookings/{id}")
     public BookingResponse get(@PathVariable Long id) {
         return service.get(id);

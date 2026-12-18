@@ -49,6 +49,8 @@ public class Booking {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    private Instant cancelledAt;
+
     @OneToMany(mappedBy = "booking", cascade = CascadeType.PERSIST)
     @OrderBy("id")
     private List<BookingSeat> seats = new ArrayList<>();
@@ -96,6 +98,10 @@ public class Booking {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
     }
 
     public List<BookingSeat> getSeats() {
