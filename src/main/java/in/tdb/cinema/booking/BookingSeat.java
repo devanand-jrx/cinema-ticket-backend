@@ -22,18 +22,25 @@ public class BookingSeat {
     private Booking booking;
 
     @Column(nullable = false)
+    private Long screeningId;
+
+    @Column(nullable = false)
     private String seatCode;
 
     @Column(nullable = false)
     private BigDecimal price;
 
+    private Boolean held;
+
     protected BookingSeat() {
     }
 
-    BookingSeat(Booking booking, String seatCode, BigDecimal price) {
+    BookingSeat(Booking booking, Long screeningId, String seatCode, BigDecimal price) {
         this.booking = booking;
+        this.screeningId = screeningId;
         this.seatCode = seatCode;
         this.price = price;
+        this.held = Boolean.TRUE;
     }
 
     public String getSeatCode() {

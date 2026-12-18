@@ -66,7 +66,7 @@ public class Booking {
     }
 
     public void addSeat(String seatCode, BigDecimal price) {
-        seats.add(new BookingSeat(this, seatCode, price));
+        seats.add(new BookingSeat(this, screening.getId(), seatCode, price));
         totalAmount = totalAmount.add(price);
     }
 
