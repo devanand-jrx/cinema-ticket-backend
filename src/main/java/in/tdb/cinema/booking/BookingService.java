@@ -1,0 +1,77 @@
+package in.tdb.cinema.booking;
+
+import in.tdb.cinema.common.ApiException;
+import in.tdb.cinema.screening.Screening;
+import in.tdb.cinema.screening.ScreeningService;
+import in.tdb.cinema.screening.SeatCode;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class BookingService {
+
+    private final BookingRepository bookings;
+    private final ScreeningService screenings;
+    private final Clock clock;
+
+    public BookingService(BookingRepository bookings, ScreeningService screenings, Clock clock) {
+        this.bookings = bookings;
+        this.screenings = screenings;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public BookingResponse create(Long screeningId, CreateBookingRequest request) {
+        List<SeatCode> seats = parseDistinct(request.seats());
+        Screening screening = screenings.get(screeningId);
+        Instant now = clock.instant();
+        if (!screening.isActive()) {
+            throw ApiException.conflict("SCREENING_INACTIVE", "Screening " + screeningId + " is not open for booking");
+        }
+        if (screening.hasStartedAt(now)) {
+            throw ApiException.conflict("SCREENING_STARTED", "Screening " + screeningId + " has already started");
+        }
+        List<String> outside = seats.stream().filter(s -> !screening.hasSeat(s)).map(SeatCode::toString).toList();
+        if (!outside.isEmpty()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "SEAT_OUTSIDE_LAYOUT",
+                    "Seats not in this screening's layout: " + String.join(", ", outside));
+        }
+        Booking booking = new Booking(screening, request.customerName().trim(), request.phone(), now);
+        seats.forEach(seat -> booking.addSeat(seat.toString(), screening.getTicketPrice()));
+        return BookingResponse.from(bookings.save(booking));
+    }
+
+    @Transactional(readOnly = true)
+    public BookingResponse get(Long id) {
+        return bookings.findDetailedById(id).map(BookingResponse::from)
+                .orElseThrow(() -> ApiException.notFound("Booking", id));
+    }
+
+    private static List<SeatCode> parseDistinct(List<String> raw) {
+        List<String> invalid = new ArrayList<>();
+        Set<SeatCode> seats = new LinkedHashSet<>();
+        Set<String> duplicates = new LinkedHashSet<>();
+        for (String value : raw) {
+            SeatCode.parse(value).ifPresentOrElse(seat -> {
+                if (!seats.add(seat)) {
+                    duplicates.add(seat.toString());
+                }
+            }, () -> invalid.add(value));
+        }
+        if (!invalid.isEmpty()) {
+            throw ApiException.badRequest("INVALID_SEAT",
+                    "Seat ids must be a row letter and a number, e.g. B4: " + String.join(", ", invalid));
+        }
+        if (!duplicates.isEmpty()) {
+            throw ApiException.badRequest("DUPLICATE_SEAT", "Seats requested more than once: " + String.join(", ", duplicates));
+        }
+        return List.copyOf(seats);
+    }
+}
