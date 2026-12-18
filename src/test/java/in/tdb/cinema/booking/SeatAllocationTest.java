@@ -4,14 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import in.tdb.cinema.support.IntegrationTest;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.function.IntFunction;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -26,29 +19,6 @@ class SeatAllocationTest extends IntegrationTest {
     private int heldCount(long screeningId, String seat) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM booking_seat WHERE screening_id = ? AND seat_code = ? AND held = TRUE",
                 Integer.class, screeningId, seat);
-    }
-
-    private List<ResponseEntity<JsonNode>> simultaneously(int requests, IntFunction<ResponseEntity<JsonNode>> call) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(requests);
-        CountDownLatch start = new CountDownLatch(1);
-        try {
-            List<Future<ResponseEntity<JsonNode>>> futures = new ArrayList<>();
-            for (int i = 0; i < requests; i++) {
-                int n = i;
-                futures.add(pool.submit(() -> {
-                    start.await();
-                    return call.apply(n);
-                }));
-            }
-            start.countDown();
-            List<ResponseEntity<JsonNode>> responses = new ArrayList<>();
-            for (Future<ResponseEntity<JsonNode>> f : futures) {
-                responses.add(f.get(30, TimeUnit.SECONDS));
-            }
-            return responses;
-        } finally {
-            pool.shutdownNow();
-        }
     }
 
     private static long count(List<ResponseEntity<JsonNode>> responses, HttpStatus status) {
