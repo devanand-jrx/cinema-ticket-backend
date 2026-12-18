@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +57,16 @@ public class BookingService {
     public BookingResponse get(Long id) {
         return bookings.findDetailedById(id).map(b -> BookingResponse.from(b, zone))
                 .orElseThrow(() -> ApiException.notFound("Booking", id));
+    }
+
+    @Transactional(readOnly = true)
+    public BookingPage search(BookingSearch search) {
+        List<Booking> rows = bookings.findBy(search.toSpecification(zone),
+                q -> q.sortBy(Sort.by(Sort.Direction.DESC, "id")).limit(search.size() + 1).all());
+        boolean hasMore = rows.size() > search.size();
+        List<Booking> page = hasMore ? rows.subList(0, search.size()) : rows;
+        Long nextCursor = hasMore ? page.get(page.size() - 1).getId() : null;
+        return new BookingPage(page.stream().map(b -> BookingResponse.from(b, zone)).toList(), nextCursor);
     }
 
     private static List<SeatCode> parseDistinct(List<String> raw) {
