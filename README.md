@@ -27,7 +27,7 @@ mvn test
 | GET | `/api/bookings?hall=&date=&status=&phone=&size=&after=` | Search a hall's bookings, newest first; `date` is the screening's IST date; pass `nextCursor` as `after` for the next page |
 | GET | `/api/bookings/{id}` | Get a booking with seats, prices, total and status |
 
-Seat ids are a row letter and a seat number (`B4`); rows run from `A`, numbers from `1`.
+Seat ids are a row letter and a seat number (`B4`); rows run from `A`, numbers from `1`. A seat can be held by one active booking per screening; if any requested seat is taken, the whole booking is rejected with `409 SEAT_UNAVAILABLE` and no seat is reserved.
 
 ## Error format
 
@@ -44,5 +44,5 @@ Every error response has the same JSON shape:
 |---|---------|----|
 | 1 | Screenings and Ticket Booking API | [#1](../../pull/1) |
 | 2 | Booking Search | [#2](../../pull/2) |
-| 3 | Exclusive Seat Allocation | |
+| 3 | Exclusive Seat Allocation | [#3](../../pull/3) |
 | 4 | Cancellation and Ticket Sales Report | |

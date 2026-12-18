@@ -1,11 +1,15 @@
 package in.tdb.cinema.screening;
 
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record SeatCode(char row, int number) {
+public record SeatCode(char row, int number) implements Comparable<SeatCode> {
+
+    private static final Comparator<SeatCode> ORDER =
+            Comparator.comparing(SeatCode::row).thenComparingInt(SeatCode::number);
 
     private static final Pattern FORMAT = Pattern.compile("([A-Z])([1-9][0-9]?)");
 
@@ -18,6 +22,11 @@ public record SeatCode(char row, int number) {
             return Optional.empty();
         }
         return Optional.of(new SeatCode(m.group(1).charAt(0), Integer.parseInt(m.group(2))));
+    }
+
+    @Override
+    public int compareTo(SeatCode other) {
+        return ORDER.compare(this, other);
     }
 
     public int rowIndex() {

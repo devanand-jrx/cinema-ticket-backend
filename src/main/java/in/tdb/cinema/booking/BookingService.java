@@ -10,11 +10,16 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class BookingService {
@@ -23,18 +28,30 @@ public class BookingService {
     private final ScreeningService screenings;
     private final Clock clock;
     private final ZoneId zone;
+    private final TransactionTemplate tx;
 
     public BookingService(BookingRepository bookings, ScreeningService screenings, Clock clock,
-                          ZoneId businessZone) {
+                          ZoneId businessZone, PlatformTransactionManager txManager) {
         this.bookings = bookings;
         this.screenings = screenings;
         this.clock = clock;
         this.zone = businessZone;
+        this.tx = new TransactionTemplate(txManager);
     }
 
-    @Transactional
     public BookingResponse create(Long screeningId, CreateBookingRequest request) {
         List<SeatCode> seats = parseDistinct(request.seats());
+        try {
+            return tx.execute(status -> createInTransaction(screeningId, request, seats));
+        } catch (DataIntegrityViolationException e) {
+            if (isSeatHoldConflict(e)) {
+                throw seatsUnavailable(List.of());
+            }
+            throw e;
+        }
+    }
+
+    private BookingResponse createInTransaction(Long screeningId, CreateBookingRequest request, List<SeatCode> seats) {
         Screening screening = screenings.get(screeningId);
         Instant now = clock.instant();
         if (!screening.isActive()) {
@@ -48,9 +65,24 @@ public class BookingService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "SEAT_OUTSIDE_LAYOUT",
                     "Seats not in this screening's layout: " + String.join(", ", outside));
         }
+        List<String> held = bookings.findHeldSeats(screeningId, seats.stream().map(SeatCode::toString).toList());
+        if (!held.isEmpty()) {
+            throw seatsUnavailable(held);
+        }
         Booking booking = new Booking(screening, request.customerName().trim(), request.phone(), now);
         seats.forEach(seat -> booking.addSeat(seat.toString(), screening.getTicketPrice()));
-        return BookingResponse.from(bookings.save(booking), zone);
+        bookings.saveAndFlush(booking);
+        return BookingResponse.from(booking, zone);
+    }
+
+    private static boolean isSeatHoldConflict(DataIntegrityViolationException e) {
+        String message = e.getMostSpecificCause().getMessage();
+        return message != null && message.toLowerCase(Locale.ROOT).contains("uq_booking_seat_held");
+    }
+
+    private static ApiException seatsUnavailable(List<String> seats) {
+        String which = seats.isEmpty() ? "One or more seats were just booked by someone else" : "Seats already booked: " + String.join(", ", seats);
+        return ApiException.conflict("SEAT_UNAVAILABLE", which + "; no seats were reserved");
     }
 
     @Transactional(readOnly = true)
@@ -71,11 +103,11 @@ public class BookingService {
 
     private static List<SeatCode> parseDistinct(List<String> raw) {
         List<String> invalid = new ArrayList<>();
-        Set<SeatCode> seats = new LinkedHashSet<>();
+        Set<SeatCode> seatsInLockOrder = new TreeSet<>();
         Set<String> duplicates = new LinkedHashSet<>();
         for (String value : raw) {
             SeatCode.parse(value).ifPresentOrElse(seat -> {
-                if (!seats.add(seat)) {
+                if (!seatsInLockOrder.add(seat)) {
                     duplicates.add(seat.toString());
                 }
             }, () -> invalid.add(value));
@@ -87,6 +119,6 @@ public class BookingService {
         if (!duplicates.isEmpty()) {
             throw ApiException.badRequest("DUPLICATE_SEAT", "Seats requested more than once: " + String.join(", ", duplicates));
         }
-        return List.copyOf(seats);
+        return List.copyOf(seatsInLockOrder);
     }
 }
