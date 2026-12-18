@@ -24,6 +24,7 @@ mvn test
 | GET | `/api/screenings/{id}` | Get a screening |
 | PUT | `/api/screenings/{id}` | Update a screening; the layout is locked once it has bookings |
 | POST | `/api/screenings/{id}/bookings` | Book seats: `{ "customerName", "phone", "seats": ["A1","A2"] }` |
+| GET | `/api/bookings?hall=&date=&status=&phone=&size=&after=` | Search a hall's bookings, newest first; `date` is the screening's IST date; pass `nextCursor` as `after` for the next page |
 | GET | `/api/bookings/{id}` | Get a booking with seats, prices, total and status |
 
 Seat ids are a row letter and a seat number (`B4`); rows run from `A`, numbers from `1`.
@@ -42,6 +43,6 @@ Every error response has the same JSON shape:
 | # | Problem | PR |
 |---|---------|----|
 | 1 | Screenings and Ticket Booking API | [#1](../../pull/1) |
-| 2 | Booking Search | |
+| 2 | Booking Search | [#2](../../pull/2) |
 | 3 | Exclusive Seat Allocation | |
 | 4 | Cancellation and Ticket Sales Report | |
