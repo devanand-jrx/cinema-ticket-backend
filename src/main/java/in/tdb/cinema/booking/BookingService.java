@@ -103,12 +103,11 @@ public class BookingService {
 
     private static List<SeatCode> parseDistinct(List<String> raw) {
         List<String> invalid = new ArrayList<>();
-        // Seats are inserted in sorted order so overlapping bookings wait on each other instead of deadlocking.
-        Set<SeatCode> seats = new TreeSet<>();
+        Set<SeatCode> seatsInLockOrder = new TreeSet<>();
         Set<String> duplicates = new LinkedHashSet<>();
         for (String value : raw) {
             SeatCode.parse(value).ifPresentOrElse(seat -> {
-                if (!seats.add(seat)) {
+                if (!seatsInLockOrder.add(seat)) {
                     duplicates.add(seat.toString());
                 }
             }, () -> invalid.add(value));
@@ -120,6 +119,6 @@ public class BookingService {
         if (!duplicates.isEmpty()) {
             throw ApiException.badRequest("DUPLICATE_SEAT", "Seats requested more than once: " + String.join(", ", duplicates));
         }
-        return List.copyOf(seats);
+        return List.copyOf(seatsInLockOrder);
     }
 }
