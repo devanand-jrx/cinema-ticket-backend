@@ -6,10 +6,13 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
+import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,6 +30,11 @@ public class BookingController {
         this.service = service;
     }
 
+    @InitBinder
+    void blankQueryValuesMeanNotSent(WebDataBinder binder) {
+        binder.registerCustomEditor(String.class, new StringTrimmerEditor(true));
+    }
+
     @PostMapping("/api/screenings/{screeningId}/bookings")
     @ResponseStatus(HttpStatus.CREATED)
     public BookingResponse create(@PathVariable Long screeningId, @Valid @RequestBody CreateBookingRequest request) {
@@ -41,7 +49,7 @@ public class BookingController {
                               @Pattern(regexp = "[6-9][0-9]{9}", message = "must be a 10-digit Indian mobile number") String phone,
                               @RequestParam(required = false) @Min(1) Long after,
                               @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return service.search(new BookingSearch(hall.trim(), date, status, phone, after, size));
+        return service.search(new BookingSearch(hall, date, status, phone, after, size));
     }
 
     @GetMapping("/api/bookings/{id}")

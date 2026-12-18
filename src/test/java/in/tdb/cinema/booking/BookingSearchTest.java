@@ -100,6 +100,17 @@ class BookingSearchTest extends IntegrationTest {
     }
 
     @Test
+    void blankOptionalFiltersAreIgnoredLikeMissingOnes() {
+        String hall = uniqueHall();
+        long id = bookAs(createScreening(hall, EVENING_SHOW, "180.00"), "9000000008", "A1");
+
+        ResponseEntity<JsonNode> response = get("/api/bookings?hall=" + hall + "&phone=&date=&status=");
+
+        assertThat(response.getStatusCode()).as(String.valueOf(response.getBody())).isEqualTo(HttpStatus.OK);
+        assertThat(ids(response.getBody())).containsExactly(id);
+    }
+
+    @Test
     void emptyResultIsAnEmptyPage() {
         JsonNode page = get("/api/bookings?hall=" + uniqueHall()).getBody();
 
