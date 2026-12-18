@@ -75,6 +75,27 @@ public class BookingService {
         return BookingResponse.from(booking, zone);
     }
 
+    @Transactional
+    public BookingResponse cancel(Long id) {
+        Booking booking = findDetailed(id);
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            return BookingResponse.from(booking, zone);
+        }
+        Instant now = clock.instant();
+        if (booking.getScreening().hasStartedAt(now)) {
+            throw ApiException.conflict("SCREENING_STARTED",
+                    "Booking " + id + " can't be cancelled: its screening has already started");
+        }
+        if (bookings.cancelIfActive(id, now, BookingStatus.ACTIVE, BookingStatus.CANCELLED) == 1) {
+            bookings.releaseSeats(id);
+        }
+        return BookingResponse.from(findDetailed(id), zone);
+    }
+
+    private Booking findDetailed(Long id) {
+        return bookings.findDetailedById(id).orElseThrow(() -> ApiException.notFound("Booking", id));
+    }
+
     private static boolean isSeatHoldConflict(DataIntegrityViolationException e) {
         String message = e.getMostSpecificCause().getMessage();
         return message != null && message.toLowerCase(Locale.ROOT).contains("uq_booking_seat_held");
@@ -87,8 +108,7 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public BookingResponse get(Long id) {
-        return bookings.findDetailedById(id).map(b -> BookingResponse.from(b, zone))
-                .orElseThrow(() -> ApiException.notFound("Booking", id));
+        return BookingResponse.from(findDetailed(id), zone);
     }
 
     @Transactional(readOnly = true)
