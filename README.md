@@ -16,6 +16,18 @@ mvn spring-boot:run          # http://localhost:8080
 mvn test
 ```
 
+## API
+
+| Method | Path | What |
+|---|---|---|
+| POST | `/api/screenings` | Create a screening (title, hall, start time, `rows` x `seatsPerRow` layout, price, active) |
+| GET | `/api/screenings/{id}` | Get a screening |
+| PUT | `/api/screenings/{id}` | Update a screening; the layout is locked once it has bookings |
+| POST | `/api/screenings/{id}/bookings` | Book seats: `{ "customerName", "phone", "seats": ["A1","A2"] }` |
+| GET | `/api/bookings/{id}` | Get a booking with seats, prices, total and status |
+
+Seat ids are a row letter and a seat number (`B4`); rows run from `A`, numbers from `1`.
+
 ## Error format
 
 Every error response has the same JSON shape:
@@ -29,7 +41,7 @@ Every error response has the same JSON shape:
 
 | # | Problem | PR |
 |---|---------|----|
-| 1 | Screenings and Ticket Booking API | |
+| 1 | Screenings and Ticket Booking API | [#1](../../pull/1) |
 | 2 | Booking Search | |
 | 3 | Exclusive Seat Allocation | |
 | 4 | Cancellation and Ticket Sales Report | |
